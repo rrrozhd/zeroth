@@ -59,6 +59,25 @@ def test_an_id_the_model_used_before_is_an_error(desk: Desk) -> None:
     assert desk.charges == [("c1", 500)]
 
 
+def test_the_same_model_message_twice_is_not_an_id_used_twice(desk: Desk) -> None:
+    """A history copied between agents, or kept by a plain list reducer, can repeat one."""
+    from langchain.agents.middleware import AgentMiddleware
+
+    class Copied(AgentMiddleware):
+        def doubled(self, request):
+            messages = [*request.state["messages"], *request.state["messages"]]
+            return request.override(state={**request.state, "messages": messages})
+
+        def wrap_tool_call(self, request, handler):
+            return handler(self.doubled(request))
+
+        async def awrap_tool_call(self, request, handler):
+            return await handler(self.doubled(request))
+
+    assert last(desk.run(desk.agent(outside=(Copied(),)), ASK)) == "done"
+    assert desk.charges == [("c1", 500)]
+
+
 def test_each_part_of_the_identity_counts(desk: Desk) -> None:
     scripts = [
         ("t1", call("call-1")),

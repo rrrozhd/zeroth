@@ -239,25 +239,30 @@ class _Watched:
     otherwise repeat the effect under a single claim.
 
     A tool class that replaces LangChain's way of running tools could act anywhere,
-    so it is passed on as it is and nothing is concluded from its errors.
+    so for one of those the whole call counts as its code and no refusal is reported.
     """
 
     _STEPS = ("invoke", "ainvoke", "run", "arun", "_to_args_and_kwargs", "_parse_input")
 
     def __init__(self, tool: BaseTool) -> None:
-        self.tool = tool
         self._check_failed = False
         self._started = threading.Lock()
         steps = (getattr(type(tool), step, None) for step in self._STEPS)
         if all(getattr(step, "__module__", "").startswith("langchain_core.") for step in steps):
-            # A shallow copy whose steps call the original, so state it keeps on
-            # itself while running is not lost with the copy.
-            self.tool = copy.copy(tool)
-            vars(self.tool).update(
-                _parse_input=self._checking(tool._parse_input),
-                _run=self._starting(tool._run),
-                _arun=self._starting(tool._arun),
-            )
+            watched = {
+                "_parse_input": self._checking(tool._parse_input),
+                "_run": self._starting(tool._run),
+                "_arun": self._starting(tool._arun),
+            }
+        else:
+            watched = {
+                "invoke": self._starting(tool.invoke),
+                "ainvoke": self._starting(tool.ainvoke),
+            }
+        # A shallow copy whose steps call the original, so state the tool keeps on
+        # itself while running is not lost with the copy.
+        self.tool = copy.copy(tool)
+        vars(self.tool).update(watched)
 
     @property
     def refused(self) -> bool:
@@ -328,18 +333,25 @@ def _identify(request: ToolCallRequest) -> tuple[str, Action]:
 
 
 def _identical_calls(request: ToolCallRequest) -> int:
-    """Count how often the conversation asks for this very call, id included."""
+    """Count how often the model asked for this very call, id included.
+
+    A history can hold one model message twice, so each message id counts once.
+    """
     state = request.state
     if isinstance(state, dict):
         state = state.get("messages")
     elif not isinstance(state, list):
         state = getattr(state, "messages", None)
     wanted = [request.tool_call[part] for part in ("id", "name", "args")]
+    asked = {
+        message.id or position: message.tool_calls
+        for position, message in enumerate(state or ())
+        if isinstance(message, AIMessage)
+    }
     return sum(
         [call["id"], call["name"], call["args"]] == wanted
-        for message in state or ()
-        if isinstance(message, AIMessage)
-        for call in message.tool_calls
+        for calls in asked.values()
+        for call in calls
     )
 
 

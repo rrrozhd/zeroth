@@ -274,6 +274,28 @@ def test_a_retry_middleware_cannot_repeat_the_charge(desk: Desk, place) -> None:
     assert [action.state for action in desk.guard.unsettled()] == ["unknown"]
 
 
+def test_a_tool_with_its_own_way_of_running_starts_once_too(desk: Desk) -> None:
+    class Direct(BaseTool):
+        name: str = "charge"
+        description: str = "Charge a customer."
+
+        def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> Any:
+            desk.charges.append(("direct", 0))
+            raise ConnectionError("no reply from the bank")
+
+        async def ainvoke(self, input: Any, config: Any = None, **kwargs: Any) -> Any:
+            return self.invoke(input, config)
+
+        def _run(self, customer: str, cents: int) -> str:
+            return "charged"
+
+    retry = ToolRetryMiddleware(max_retries=2, initial_delay=0, jitter=False)
+    desk.run(desk.agent(Direct(), inside=(retry,)), ASK)
+
+    assert desk.charges == [("direct", 0)]
+    assert [action.state for action in desk.guard.unsettled()] == ["unknown"]
+
+
 def test_the_tool_still_gets_everything_langchain_injects(desk: Desk) -> None:
     seen: dict[str, Any] = {}
 
