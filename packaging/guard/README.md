@@ -118,8 +118,9 @@ each, and all five agreed. After a crash, a person confirmed that the charge wen
 | with `agent-once`, keyed by tool-call id | 1 | 1 | 1 | 2 |
 
 Measured on 2026-12-24 on Linux with Python 3.12, LangGraph 1.3.6, LangChain 1.7.1,
-`zeroth-platform` 0.25.9.11.1, `zeroth-guard` 0.1.0a1 and `agent-once` 0.4.0. To repeat it, run
-this in the root of the repository. It takes about ten minutes.
+`zeroth-platform` 0.25.9.11.1, `zeroth-guard` 0.1.0a1 and `agent-once` 0.4.0. On macOS the rows
+without `agent-once` came out the same; its two rows were not run there. To repeat it, run this in
+the root of the repository. It takes about ten minutes.
 
 ```bash
 uv build --wheel packaging/guard --out-dir dist/guard
