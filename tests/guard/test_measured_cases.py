@@ -99,7 +99,7 @@ async def test_two_async_workers_resuming_at_once_charge_once(tmp_path) -> None:
 
 
 CRASH = """
-import asyncio, os, signal, sqlite3, sys
+import asyncio, os, signal, sqlite3, sys, time
 from langchain_core.tools import tool
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
@@ -117,6 +117,7 @@ def effect():
         os.fsync(ledger.fileno())
     if step == "crash":
         os.kill(os.getpid(), signal.SIGKILL)
+        time.sleep(20)  # nothing may run while the kill lands
     return "charged"
 
 @tool
