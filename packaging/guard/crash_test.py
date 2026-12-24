@@ -16,7 +16,7 @@ It calls a function that looks the charge up instead, once the record is stale, 
 arms wait for that. "done" means the run then finished, "stuck" means it could not.
 
 Build the wheel, then run this file outside the project, so that the wheel is tested and
-not the source tree. It takes a few minutes. From the root of the repository:
+not the source tree. It takes about ten minutes. From the root of the repository:
 
 uv build --wheel packaging/guard --out-dir dist/guard
 uv run --isolated --no-project --python 3.12 --with langchain --with langgraph \
