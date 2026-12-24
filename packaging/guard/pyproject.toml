@@ -1,0 +1,39 @@
+[project]
+name = "zeroth-guard"
+version = "0.1.0a1"
+description = "LangChain middleware that never silently repeats an approved tool call"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+keywords = ["zeroth", "agents", "langchain", "langgraph", "middleware", "idempotency"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = [
+    "langchain>=1.0.3,<2",
+    "langgraph>=1.0.2,<2",
+]
+
+[project.urls]
+Homepage = "https://github.com/rrrozhd/zeroth/tree/main/packaging/guard"
+Source = "https://github.com/rrrozhd/zeroth"
+Issues = "https://github.com/rrrozhd/zeroth/issues"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/zeroth/guard"]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/zeroth", "README.md"]
+
+[tool.zeroth.release]
+publish = false
+reason = "Alpha for evaluation from source; not released to any package index yet"
