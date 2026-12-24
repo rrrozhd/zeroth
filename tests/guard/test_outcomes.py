@@ -277,6 +277,34 @@ async def test_a_cancelled_call_may_still_be_running(tmp_path, sync_tool) -> Non
     finish.set()
 
 
+@pytest.mark.parametrize("during", ["claim", "update"])
+async def test_a_cancellation_while_writing_loses_nothing(tmp_path, monkeypatch, during) -> None:
+    desk = Desk(tmp_path, "async")
+    store, writing, finish = desk.guard._store, threading.Event(), threading.Event()
+    write = getattr(store, during)
+
+    def slow_write(*args: Any) -> Any:
+        writing.set()
+        assert finish.wait(20)
+        return write(*args)
+
+    monkeypatch.setattr(store, during, slow_write)
+    agent = desk.agent()
+    run = asyncio.create_task(agent.ainvoke(ASK, THREAD))
+    await asyncio.to_thread(writing.wait, 20)
+    run.cancel()
+    await asyncio.sleep(0.05)
+    finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await run
+
+    # Before the tool, nothing happened. After it, the result is on record.
+    assert desk.charges == ([] if during == "claim" else [("c1", 500)])
+    assert desk.guard.unsettled() == []
+    assert last(await agent.ainvoke(None, THREAD)) == "done"
+    assert desk.charges == [("c1", 500)]
+
+
 async def test_a_timeout_after_the_charge_blocks_repeats(tmp_path) -> None:
     desk = Desk(tmp_path, "async")
 
