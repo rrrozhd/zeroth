@@ -194,6 +194,39 @@ def test_a_command_carrying_an_error_is_not_a_success(desk: Desk) -> None:
     assert [action.state for action in desk.guard.unsettled()] == ["unknown"]
 
 
+def test_an_older_error_in_a_returned_history_is_not_this_calls_error(desk: Desk) -> None:
+    def hand_over() -> Command:
+        older = ToolMessage("no such customer", tool_call_id="call-0", status="error")
+        message = ToolMessage("charged", tool_call_id="call-1", name="charge")
+        return Command(update={"messages": [older, message]})
+
+    agent = desk.agent(desk.tool(hand_over))
+    desk.run(agent, ASK)
+    assert desk.guard.unsettled() == []
+
+    assert last(desk.run(agent, None, desk.before_the_tool(agent))) == "done"
+    assert desk.charges == [("c1", 500)]
+
+
+def test_one_of_two_charges_in_a_message_can_fail(desk: Desk) -> None:
+    def fail_the_second() -> str:
+        if len(desk.charges) == 2:
+            fail()
+        return "charged"
+
+    both = [call("call-1"), call("call-2", customer="c2", cents=700)]
+    agent = desk.agent(desk.tool(fail_the_second), [both])
+    with pytest.raises(ConnectionError):
+        desk.run(agent, ASK)
+    for action in desk.guard.unsettled():
+        desk.guard.went_through(action.id, "charged", by="ana")
+
+    result = desk.run(agent, None)
+
+    assert [message.content for message in answers(result)] == ["charged", "charged"]
+    assert sorted(desk.charges) == [("c1", 500), ("c2", 700)]
+
+
 def test_a_result_that_cannot_be_stored_is_flagged(desk: Desk) -> None:
     """The checkpointer cannot save it either, so this run stops and is delivered again."""
     agent = desk.agent(

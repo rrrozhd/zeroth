@@ -153,6 +153,10 @@ that, as the last row does.
   with a new id, and the guard lets that through. Your approval step is what stops it. The
   same holds for changed arguments: if two people answer one request at the same time, and one
   approves while the other edits, both versions run.
+- **Tool-call ids must be unique in a thread.** If the model uses an id again for the same tool
+  and arguments, the guard stops with an error, because it cannot tell this from a repeat. If
+  the first use is no longer in the conversation, for example after a summary, the guard takes
+  the new call for a repeat and returns the first result.
 - **Without an approval step, use `durability="sync"`.** By default, LangGraph saves the
   model's request while the tool is already running. After a crash in that moment the model is
   asked again, and its new request has a new id. An approval step closes this gap, because the

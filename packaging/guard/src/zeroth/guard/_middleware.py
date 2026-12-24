@@ -192,7 +192,7 @@ class ToolGuard(AgentMiddleware):
         if watched.refused:
             self._record(self._store.release, action.id)
             return result
-        failure = next((m for m in _messages(result) if m.status == "error"), None)
+        failure = _failure(result, action.tool_call_id)
         stored = _store_form(result)
         if failure is not None:
             outcome = ("unknown", f"the tool answered with an error: {_brief(failure.content)}")
@@ -380,6 +380,16 @@ def _restore(result: Result) -> Any:
         return _serializer.loads_typed(result)
     except Exception as error:
         raise GuardError(f"the stored result could not be read back: {error}") from error
+
+
+def _failure(result: Any, tool_call_id: str) -> ToolMessage | None:
+    """Find the error message that answers this call, not one from a history it returns."""
+    for message in _messages(result):
+        if message.status == "error" and (
+            message is result or message.tool_call_id == tool_call_id
+        ):
+            return message
+    return None
 
 
 def _messages(result: Any) -> list[ToolMessage]:
